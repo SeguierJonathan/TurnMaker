@@ -191,6 +191,18 @@ function arc(cz, cx, r, a0, a1, stepDeg = 2) {
  *            side : 'ext' | 'int' | 'axis', mirrored (true : coordonnées en miroir x' = -x) }.
  */
 export function toolGeometry(tool) {
+  const g = baseToolGeometry(tool);
+  const a = (tool.holderAngle || 0) * D2R;
+  if (!a || tool.type === 'drill') return { ...g, angle: 0 };
+  // porte-outil tourné d'un angle a (positif : la pointe se tourne vers le mandrin, κ effectif = κ + a),
+  // autour du centre du bec : le point piloté reste la pointe théorique
+  const [pz, px] = g.pivot, c = Math.cos(a), s = Math.sin(a);
+  const rot = ([dz, dx]) => { const u = dz - pz, v = dx - px; return [pz + u * c + v * s, px - u * s + v * c]; };
+  const outline = g.outline.map(rot);
+  return { ...g, outline, env: lowerHull(outline), angle: tool.holderAngle };
+}
+
+function baseToolGeometry(tool) {
   const t = tool;
   switch (t.type) {
     case 'turn': case 'bore': {
@@ -207,25 +219,25 @@ export function toolGeometry(tool) {
       const d1 = [-Math.cos(k * D2R), Math.sin(k * D2R)], d2 = [Math.cos(psi * D2R), Math.sin(psi * D2R)];
       const E1 = [T1[0] + d1[0] * Lc, T1[1] + d1[1] * Lc], E2 = [T2[0] + d2[0] * Lc, T2[1] + d2[1] * Lc];
       const outline = [E1, ...nose, E2];
-      return { outline, env: lowerHull(outline), side: t.type === 'bore' ? 'int' : 'ext', mirrored: t.type === 'bore', r };
+      return { outline, env: lowerHull(outline), side: t.type === 'bore' ? 'int' : 'ext', mirrored: t.type === 'bore', r, pivot: C };
     }
     case 'groove': case 'part': {
       const w = Math.max(0.2, t.width || 3), rc = Math.min(w / 2, Math.max(0, t.r || 0)), H = Math.max(2, t.depth || 10);
       const pts = [[0, H], ...(rc > 0 ? arc(rc, rc, rc, 180, 270) : [[0, 0]]), ...(rc > 0 ? arc(w - rc, rc, rc, 270, 360) : [[w, 0]]), [w, H]];
-      return { outline: pts, env: lowerHull(pts), side: 'ext', mirrored: false, r: rc, width: w };
+      return { outline: pts, env: lowerHull(pts), side: 'ext', mirrored: false, r: rc, width: w, pivot: [rc, rc] };
     }
     case 'thread': {
       // pointe en V (point piloté = pointe), largeur de plaquette w
       const a = (t.angle || 60) / 2 * D2R, w = t.width || 6, H = (w / 2) / Math.tan(a);
       const pts = [[-w / 2, H], [0, 0], [w / 2, H]];
       const internal = t.internal === true;
-      return { outline: pts, env: lowerHull(pts), side: internal ? 'int' : 'ext', mirrored: internal, r: 0 };
+      return { outline: pts, env: lowerHull(pts), side: internal ? 'int' : 'ext', mirrored: internal, r: 0, pivot: [0, 0] };
     }
     case 'drill': default: {
       const d = Math.max(0.5, t.d || 6), tipLen = (d / 2) / Math.tan(((t.angle || 118) / 2) * D2R), Lf = Math.max(tipLen + 1, t.fluteLen || 40);
       // en miroir : pointe en (0,0), le corps s'étend vers +z
       const pts = [[0, 0], [tipLen, -d / 2], [Lf, -d / 2], [Lf, 0]];
-      return { outline: [[0, 0], [tipLen, d / 2], [Lf, d / 2], [Lf, -d / 2], [tipLen, -d / 2]], env: lowerHull([[0, 0], [tipLen, -d / 2], [Lf, -d / 2]]), side: 'axis', mirrored: true, r: 0, tipLen, d, pts };
+      return { outline: [[0, 0], [tipLen, d / 2], [Lf, d / 2], [Lf, -d / 2], [tipLen, -d / 2]], env: lowerHull([[0, 0], [tipLen, -d / 2], [Lf, -d / 2]]), side: 'axis', mirrored: true, r: 0, tipLen, d, pts, pivot: [0, 0] };
     }
   }
 }

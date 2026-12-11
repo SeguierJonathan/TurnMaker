@@ -73,7 +73,7 @@ export function normalizeTool(t) {
   return {
     id: t.id || newId(), number: 1, name: 'Outil', type: 'turn',
     insert: 'D', insertAngle: 55, kappa: 93, r: 0.4, edge: 11, width: 3, depth: 10, angle: t.type === 'drill' ? 118 : 60,
-    d: 6, fluteLen: 40, internal: false, minBore: 10, shank: 16, vc: 150, f: 0.1, ap: 1, ...t,
+    d: 6, fluteLen: 40, internal: false, minBore: 10, shank: 16, holderAngle: 0, vc: 150, f: 0.1, ap: 1, ...t,
   };
 }
 
@@ -116,6 +116,10 @@ export function toolLabel(t) {
 /** Résumé des dimensions d'un outil. */
 export function toolDims(t) {
   const n = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+  const a = t.type !== 'drill' && t.holderAngle ? ` · tourné de ${n(t.holderAngle)}°` : '';
+  return dims(t, n) + a;
+}
+function dims(t, n) {
   switch (t.type) {
     case 'turn': case 'bore': return `${t.insert || ''} ${t.insertAngle}° · r${n(t.r)} · κ ${t.kappa}°${t.type === 'bore' ? ` · Ø mini ${n(t.minBore)}` : ''}`;
     case 'groove': case 'part': return `largeur ${n(t.width)} mm · profondeur ${n(t.depth)} mm`;

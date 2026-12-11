@@ -97,6 +97,13 @@ export function createToolsPage({ leftEl, viewEl, rightEl }) {
     } else if (t.type === 'drill') {
       geo.push(h('div', { class: 'grid3' }, num('Diamètre', 'd', { min: 0.5 }), num('Angle de pointe', 'angle', { unit: '°', step: 1, min: 60 }), num('Longueur utile', 'fluteLen', { min: 2 })));
     }
+    if (t.type !== 'drill') {
+      const eff = t.type === 'turn' || t.type === 'bore' ? ` · κ effectif ${Math.round((t.kappa || 93) + (t.holderAngle || 0))}°` : '';
+      const angleField = num('Angle du porte-outil', 'holderAngle', { unit: '°', step: 1, hint: 'Rotation du porte-outil sur la tourelle, autour du bec. Positif : la pointe se tourne vers le mandrin. Les trajets en tiennent compte.' });
+      angleField.querySelector('input').addEventListener('change', () => renderRight());
+      geo.push(h('div', { class: 'grid2' }, angleField),
+        h('p', { class: 'hint small' }, `Porte-outil tourné sur la tourelle si besoin (0 = droit)${eff}.`));
+    }
     rightEl.append(section('Outil',
       h('div', { class: 'grid2' }, num('Numéro (T)', 'number', { step: 1, min: 1, unit: '' }), h('label', { class: 'field' }, h('span', {}, 'Nom'), name)),
       h('div', { class: 'field' }, h('span', {}, 'Type'), (() => { const s = h('select', {}, ...TOOL_TYPES.map(([k, l]) => h('option', { value: k, selected: k === t.type }, l))); s.addEventListener('change', () => upd({ type: s.value, ...NEW_TOOL[s.value], name: t.name }, true)); return s; })()),
@@ -224,7 +231,7 @@ export function createToolsPage({ leftEl, viewEl, rightEl }) {
     for (const c of [...holder.children]) { holder.remove(c); disposeTree(c); }
     const t = sel();
     if (!t) return;
-    holder.add(toolObject(t));
+    holder.add(toolObject(t, { post: false }));
   }
   function setView(name) {
     const b = new THREE.Box3().setFromObject(holder);
