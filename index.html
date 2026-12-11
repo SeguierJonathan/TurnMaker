@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurnMaker — FAO tournage</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=4315a8e0">
+  <script>
+    // Applique le thème avant l'affichage (évite un flash de la mauvaise couleur)
+    (function () {
+      var m = localStorage.getItem('tm.theme');
+      var dark = m === 'dark' || (m !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "./js/cam/columns.js": "./js/cam/columns.js?v=87088a9c",
+        "./js/cam/current.js": "./js/cam/current.js?v=600c1375",
+        "./js/cam/gcode.js": "./js/cam/gcode.js?v=b1362802",
+        "./js/cam/lathe.js": "./js/cam/lathe.js?v=07a45dcf",
+        "./js/cam/ops.js": "./js/cam/ops.js?v=4bed0aeb",
+        "./js/cam/plan.js": "./js/cam/plan.js?v=b06ee852",
+        "./js/cam/setup.js": "./js/cam/setup.js?v=bbe1ea26",
+        "./js/cam/sim.js": "./js/cam/sim.js?v=2a41b882",
+        "./js/cam/tools.js": "./js/cam/tools.js?v=a1c5e8bd",
+        "./js/core/db.js": "./js/core/db.js?v=2957dc1a",
+        "./js/core/project.js": "./js/core/project.js?v=2c288f5b",
+        "./js/core/settings.js": "./js/core/settings.js?v=9e021b12",
+        "./js/geometry/mesh.js": "./js/geometry/mesh.js?v=5ec9834f",
+        "./js/geometry/revolve.js": "./js/geometry/revolve.js?v=fd71966f",
+        "./js/io/files.js": "./js/io/files.js?v=04171c9d",
+        "./js/io/meshImport.js": "./js/io/meshImport.js?v=11248ce0",
+        "./js/io/step.js": "./js/io/step.js?v=7d24ac8b",
+        "./js/machine/fluidnc.js": "./js/machine/fluidnc.js?v=5466fc4c",
+        "./js/machine/grblSerial.js": "./js/machine/grblSerial.js?v=41613600",
+        "./js/machine/machine.js": "./js/machine/machine.js?v=7ff4c80d",
+        "./js/machine/machineModel.js": "./js/machine/machineModel.js?v=0627d257",
+        "./js/machine/machineStore.js": "./js/machine/machineStore.js?v=b639ad50",
+        "./js/main.js": "./js/main.js?v=ff9946cf",
+        "./js/ui/camPage.js": "./js/ui/camPage.js?v=24f0a63b",
+        "./js/ui/controlPage.js": "./js/ui/controlPage.js?v=0584d9b8",
+        "./js/ui/dom.js": "./js/ui/dom.js?v=4265900e",
+        "./js/ui/latheView.js": "./js/ui/latheView.js?v=94d401c8",
+        "./js/ui/machinePage.js": "./js/ui/machinePage.js?v=b3e8f375",
+        "./js/ui/prepPage.js": "./js/ui/prepPage.js?v=edb703eb",
+        "./js/ui/profileDialog.js": "./js/ui/profileDialog.js?v=a91c87cf",
+        "./js/ui/projectMenu.js": "./js/ui/projectMenu.js?v=6dc7c94e",
+        "./js/ui/simPage.js": "./js/ui/simPage.js?v=8c9a8ead",
+        "./js/ui/theme.js": "./js/ui/theme.js?v=e1fd894a",
+        "./js/ui/toolsPage.js": "./js/ui/toolsPage.js?v=948ae3b8",
+        "./js/viewer/camScene.js": "./js/viewer/camScene.js?v=26998c88",
+        "./js/viewer/viewer.js": "./js/viewer/viewer.js?v=ccfb68e7"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3v8H3z" /><path d="M6 10h12v4H6z" /><path class="hot" d="m16 18 3-4h2" /><path d="M3 21h18" /></svg>
+      <span>Turn<b>Maker</b></span>
+      <div class="project">
+        <span class="project-name" id="project-name" title="Projet en cours">Sans titre</span>
+        <button class="icon-btn" id="btn-new" title="Nouveau projet"></button>
+        <button class="icon-btn" id="btn-open" title="Ouvrir un projet (Ctrl+O)"></button>
+        <button class="icon-btn" id="btn-save" title="Enregistrer (Ctrl+S) — Maj+clic : enregistrer sous"></button>
+      </div>
+    </div>
+    <nav class="steps" id="steps">
+      <button class="step active" data-step="prep"><span class="num">1</span>Préparation</button>
+      <button class="step" data-step="cam"><span class="num">2</span>Usinage</button>
+      <button class="step" data-step="sim"><span class="num">3</span>Simulation &amp; G-code</button>
+      <button class="step" data-step="control"><span class="num">4</span>Commande</button>
+      <button class="step" data-step="outils"><span class="num">⚒</span>Outils</button>
+      <button class="step" data-step="machine"><span class="num">⚙</span>Machine</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-undo" title="Annuler (Ctrl+Z)" disabled></button>
+      <button class="icon-btn" id="btn-redo" title="Rétablir (Ctrl+Y)" disabled></button>
+      <div class="theme-switch" id="theme-switch">
+        <button data-mode="light" title="Thème clair"></button>
+        <button data-mode="dark" title="Thème sombre"></button>
+        <button data-mode="system" title="Suivre Windows"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="prep">
+    <aside class="panel left">
+      <section class="card">
+        <h2>Importer</h2>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept=".turn,.step,.stp,.iges,.igs,.stl,.obj" multiple hidden>
+          <div class="dz-icon"></div>
+          <div class="dz-title">Glisser un fichier ici</div>
+          <div class="dz-sub">STEP · IGES · STL · OBJ · TURN</div>
+        </label>
+        <label class="field">
+          <span>Précision 3D (STEP)</span>
+          <select id="step-quality">
+            <option value="rapide">Rapide</option>
+            <option value="normal" selected>Normale</option>
+            <option value="fin">Fine</option>
+          </select>
+        </label>
+        <button class="btn block" id="btn-draw" title="Dessiner une pièce de révolution par étages (diamètres, longueurs, chanfreins, alésages)">Dessiner une pièce</button>
+      </section>
+      <section class="card grow-card">
+        <div class="card-head"><h2>Pièce <span class="count" id="body-count">0</span></h2></div>
+        <ul class="piece-list" id="body-list"></ul>
+        <p class="hint small">La pièce est une pièce de révolution : son axe est trouvé tout seul (réglable à droite).</p>
+      </section>
+    </aside>
+    <section class="viewport" id="prep-view">
+      <div class="view-toolbar">
+        <button class="chip" data-prep-view="iso">Iso</button>
+        <button class="chip" data-prep-view="face">Face</button>
+        <button class="chip" data-prep-view="dessus">Dessus</button>
+        <button class="chip" data-prep-view="droite">Droite</button>
+        <button class="chip" data-prep-view="piece">Pièce</button>
+        <span class="sep"></span>
+        <button class="chip toggle on" data-prep-show="machine" title="Afficher la machine">Machine</button>
+        <button class="chip toggle on" data-prep-show="stock" title="Afficher le brut">Brut</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+      <div class="empty-state" id="empty-state">
+        <div class="es-title">Aucune pièce</div>
+        <div class="es-sub">Importe un fichier STEP, STL ou OBJ de la pièce à tourner (en mm),<br>dessine-la par étages, ou ouvre un projet TurnMaker.</div>
+      </div>
+      <div class="statusbar" id="statusbar"></div>
+    </section>
+    <aside class="panel right" id="prep-side"></aside>
+  </main>
+
+  <main class="workspace hidden" id="cam">
+    <aside class="panel left" id="cam-left"></aside>
+    <section class="viewport" id="cam-view">
+      <div class="view-toolbar">
+        <button class="chip" data-cam-view="iso">Iso</button>
+        <button class="chip" data-cam-view="face">Face</button>
+        <button class="chip" data-cam-view="dessus">Dessus</button>
+        <button class="chip" data-cam-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip toggle on" data-cam-show="all" title="Afficher les trajets de toutes les opérations">Tous les trajets</button>
+        <button class="chip toggle on" data-cam-show="rapids" title="Afficher les déplacements rapides">Rapides</button>
+        <button class="chip toggle" data-cam-show="machine" title="Afficher la machine">Machine</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+      <div class="statusbar" id="cam-status"></div>
+    </section>
+    <aside class="panel right" id="cam-side"></aside>
+  </main>
+
+  <main class="workspace hidden" id="sim">
+    <aside class="panel left" id="sim-left"></aside>
+    <section class="viewport" id="sim-view">
+      <div class="view-toolbar">
+        <button class="chip" data-sim-view="iso">Iso</button>
+        <button class="chip" data-sim-view="face">Face</button>
+        <button class="chip" data-sim-view="dessus">Dessus</button>
+        <button class="chip" data-sim-view="droite">Droite</button>
+        <button class="chip" data-sim-view="brut">Brut</button>
+        <span class="sep"></span>
+        <button class="chip toggle on" data-sim-show="machine" title="Afficher la machine">Machine</button>
+        <button class="chip toggle" data-sim-show="paths" title="Afficher les trajets">Trajets</button>
+        <button class="chip toggle" data-sim-show="model" title="Afficher la pièce finie en transparence">Pièce</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+    </section>
+    <aside class="panel right gc-side" id="sim-side"></aside>
+  </main>
+
+  <main class="workspace hidden" id="control">
+    <aside class="panel left" id="ctl-left"></aside>
+    <section class="viewport" id="ctl-view">
+      <div class="view-toolbar">
+        <button class="chip" data-ctl-view="iso">Iso</button>
+        <button class="chip" data-ctl-view="face">Face</button>
+        <button class="chip" data-ctl-view="dessus">Dessus</button>
+        <button class="chip" data-ctl-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+    </section>
+    <aside class="panel right" id="ctl-right"></aside>
+  </main>
+
+  <main class="workspace hidden" id="outils">
+    <aside class="panel left" id="tools-left"></aside>
+    <section class="viewport" id="tools-view">
+      <div class="view-toolbar">
+        <button class="chip" data-tools-view="iso">Iso</button>
+        <button class="chip" data-tools-view="face">Face</button>
+        <button class="chip" data-tools-view="dessus">Dessus</button>
+        <button class="chip" data-tools-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+    </section>
+    <aside class="panel right wide" id="tools-right"></aside>
+  </main>
+
+  <main class="workspace hidden" id="machine">
+    <aside class="panel left">
+      <section class="card grow-card">
+        <h2>Mes machines</h2>
+        <div class="machine-list" id="machine-list"></div>
+      </section>
+    </aside>
+    <section class="viewport" id="machine-view">
+      <div class="view-toolbar">
+        <button class="chip" data-machine-view="iso">Iso</button>
+        <button class="chip" data-machine-view="face">Face</button>
+        <button class="chip" data-machine-view="dessus">Dessus</button>
+        <button class="chip" data-machine-view="droite">Droite</button>
+        <span class="sep"></span>
+        <button class="chip proj" data-projection="perspective" title="Vue en perspective (P)">Perspective</button>
+        <button class="chip proj" data-projection="ortho" title="Vue parallèle, sans déformation (P)">Parallèle</button>
+      </div>
+      <div class="axes-bar" id="machine-axes"></div>
+    </section>
+    <aside class="panel right wide" id="machine-form"></aside>
+  </main>
+
+  <div class="overlay hidden" id="busy">
+    <div class="spinner"></div>
+    <div id="busy-text">Chargement…</div>
+  </div>
+  <div class="toasts" id="toasts"></div>
+  <div id="modal-root"></div>
+
+  <script type="module" src="js/main.js?v=ff9946cf"></script>
+</body>
+</html>
