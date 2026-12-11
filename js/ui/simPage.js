@@ -112,9 +112,28 @@ export function createSimPage({ leftEl, sideEl, viewEl, onEdit }) {
     lastTs = ts;
     S.t = Math.min(S.sim.total, S.t + dt * S.speed);
     if (S.t >= S.sim.total) S.playing = false;
+    spin(dt);
     apply();
     raf = requestAnimationFrame(loop);
   }
+  // Rotation de la broche pendant la lecture : vitesse programmée × vitesse de lecture, plafonnée pour rester
+  // lisible à l'écran (une vraie broche à 1 500 tr/min ne se verrait pas tourner). Sens M3 ou M4.
+  let spinA = 0;
+  function spin(dt) {
+    const p = S.sim.pose(S.t);
+    const it = p ? S.prog.items[p.item] : null;
+    if (!it || !it.tool) return;
+    const m = machines.current;
+    const dir = m && m.spindle.dir === 'M4' ? 1 : -1;
+    const rev = Math.min(2.5, ((it.rpm || 0) / 60) * S.speed * 0.02 + 0.6);   // tours par seconde affichés
+    spinA = (spinA + dir * rev * 2 * Math.PI * dt) % (2 * Math.PI);
+    setSpin(spinA);
+  }
+  function setSpin(a) {
+    if (lv.model) lv.model.setSpindle(a);
+    if (S.stockMesh) S.stockMesh.root.rotation.z = a;
+  }
+
   function play() {
     if (!S.sim) return;
     if (S.mode !== 'lecture') setMode('lecture', false);

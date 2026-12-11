@@ -25,7 +25,13 @@ export class MachineModel {
       this.visual.add(n);
     }
     this.jaws = new THREE.Group();
-    this.visual.add(this.jaws);
+    // broche : le mandrin et les mors tournent autour de l'axe (x vue, à la hauteur d'axe)
+    this.spindle = new THREE.Group();
+    this.spindle.position.z = machine.centerHeight;
+    this.visual.add(this.spindle);
+    this.spindle.add(this.nodes.chuck, this.jaws);
+    this.nodes.chuck.position.z = -machine.centerHeight;
+    this.jaws.position.z = -machine.centerHeight;
     this.lathe = new THREE.Group();
     this.lathe.matrixAutoUpdate = false;
     this.root.add(this.lathe);
@@ -144,6 +150,9 @@ export class MachineModel {
     this.nodes.carriage.position.set(wx, 0, 0);
     this.nodes.cross.position.set(wx, wy, 0);
   }
+
+  /** Angle de la broche (rad), autour de l'axe Z du tour. */
+  setSpindle(a) { this.spindle.rotation.x = a; }
 
   setVisible(on) { this.visual.visible = on; }
 
